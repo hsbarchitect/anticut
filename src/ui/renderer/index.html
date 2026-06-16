@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AntiCut — Nesting Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Custom Title Bar -->
+  <div class="titlebar" id="titlebar">
+    <div class="titlebar-logo">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <path d="M3 3h18v18H3z" stroke="#00d4ff" stroke-width="1.5" fill="none"/>
+        <path d="M7 17l4-8 3 5 2-3 2 6" stroke="#00d4ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="titlebar-name">AntiCut</span>
+      <span class="titlebar-version">v1.0</span>
+    </div>
+    <div class="titlebar-controls">
+      <button id="btn-minimize" class="tb-btn">─</button>
+      <button id="btn-close"    class="tb-btn tb-btn-close">✕</button>
+    </div>
+  </div>
+
+  <!-- Tab Navigation -->
+  <nav class="tabs">
+    <button class="tab active" data-tab="nesting">Nesting</button>
+    <button class="tab" data-tab="calculator">Hesap</button>
+    <button class="tab" data-tab="settings">Ayarlar</button>
+    <button class="tab" data-tab="log">Log</button>
+  </nav>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- TAB: NESTING                                          -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <section class="tab-panel active" id="tab-nesting">
+
+    <!-- Shape Summary Card -->
+    <div class="card" id="shapes-card">
+      <div class="card-header">
+        <span class="card-title">Şekiller</span>
+        <button class="icon-btn" id="btn-load-file" title="Dosyadan Yükle">📂</button>
+      </div>
+      <div id="shape-list-empty" class="empty-state">
+        <div class="empty-icon">⬡</div>
+        <p>CorelDRAW'dan şekil bekleniyor…</p>
+        <small>Seçili nesnelere sağ tık → AntiCut → Nesting</small>
+      </div>
+      <div id="shape-list" class="shape-list hidden"></div>
+      <div id="shape-summary" class="shape-summary hidden">
+        <span id="shape-count-label">0 şekil</span>
+        <span id="shape-area-label">0 cm²</span>
+      </div>
+    </div>
+
+    <!-- Sheet Config -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Malzeme Boyutu</span>
+        <select id="preset-sheets" class="select-sm">
+          <option value="">Seç…</option>
+          <optgroup label="── mm ──">
+            <option value="1220x2440">1220×2440 mm (Standart)</option>
+            <option value="1000x2000">1000×2000 mm</option>
+            <option value="1500x3000">1500×3000 mm</option>
+            <option value="600x1200">600×1200 mm</option>
+          </optgroup>
+          <optgroup label="── inch ──">
+            <option value="48x96">48×96 in (4'×8')</option>
+            <option value="24x48">24×48 in (2'×4')</option>
+            <option value="60x120">60×120 in (5'×10')</option>
+          </optgroup>
+          <option value="custom">Özel…</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="sheet-width">Genişlik (mm)</label>
+          <input type="number" id="sheet-width" value="1220" min="1" max="99999" step="any">
+        </div>
+        <div class="form-group">
+          <label for="sheet-height">Yükseklik (mm)</label>
+          <input type="number" id="sheet-height" value="2440" min="1" max="99999" step="any">
+        </div>
+      </div>
+      <!-- Unit mismatch warning -->
+      <div id="unit-warning" class="unit-warning hidden">
+        ⚠️ Belge birimi <strong id="unit-warning-doc"></strong> — levha boyutları otomatik güncellendi.
+      </div>
+    </div>
+
+    <!-- Nesting Parameters -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Nesting Parametreleri</span>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Aralarındaki Boşluk (mm)</label>
+          <input type="number" id="spacing" value="2" min="0" max="50" step="0.5">
+        </div>
+        <div class="form-group">
+          <label>Rotasyon Adımı (°)</label>
+          <select id="rotation-step">
+            <option value="0">Yok (0°)</option>
+            <option value="90">90°</option>
+            <option value="45" selected>45°</option>
+            <option value="15">15°</option>
+            <option value="5">5° (yavaş)</option>
+          </select>
+        </div>
+      </div>
+      <div class="toggle-row">
+        <label class="toggle">
+          <input type="checkbox" id="use-true-shape" checked>
+          <span class="toggle-slider"></span>
+        </label>
+        <span class="toggle-label">True Shape Nesting (Shapely)</span>
+        <span class="badge badge-pro">PRO</span>
+      </div>
+      <div class="toggle-row">
+        <label class="toggle">
+          <input type="checkbox" id="allow-flip">
+          <span class="toggle-slider"></span>
+        </label>
+        <span class="toggle-label">Ayna Çevirmeye İzin Ver</span>
+      </div>
+    </div>
+
+    <!-- Run Button -->
+    <button id="btn-run-nesting" class="btn-primary" disabled>
+      <span class="btn-icon">⬡</span>
+      Nesting Başlat
+    </button>
+
+    <!-- Result Preview -->
+    <div class="card hidden" id="result-card">
+      <div class="card-header">
+        <span class="card-title">Sonuç</span>
+        <button class="icon-btn" id="btn-send-to-coreldraw" title="CorelDRAW'a Gönder">↩</button>
+      </div>
+      <div class="result-stats">
+        <div class="stat">
+          <div class="stat-value" id="res-efficiency">—</div>
+          <div class="stat-label">Verimlilik</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="res-placed">—</div>
+          <div class="stat-label">Yerleşen</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="res-sheets">—</div>
+          <div class="stat-label">Tabaka</div>
+        </div>
+      </div>
+      <canvas id="preview-canvas" width="400" height="200"></canvas>
+    </div>
+
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- TAB: HESAP (CALCULATOR)                               -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <section class="tab-panel" id="tab-calculator">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Malzeme & Maliyet</span></div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>m² Fiyatı (₺)</label>
+          <input type="number" id="material-price" value="150" min="0" step="0.5">
+        </div>
+        <div class="form-group">
+          <label>Kesim Hızı (m/dak)</label>
+          <input type="number" id="cut-speed" value="8" min="0.1" step="0.1">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>İşçilik (₺/saat)</label>
+          <input type="number" id="labor-price" value="200" min="0">
+        </div>
+        <div class="form-group">
+          <label>Kâr Marjı (%)</label>
+          <input type="number" id="profit-margin" value="30" min="0" max="999">
+        </div>
+      </div>
+      <button id="btn-run-calculator" class="btn-secondary">Hesapla</button>
+    </div>
+    <div class="card hidden" id="calc-result-card">
+      <div class="card-header"><span class="card-title">Hesaplama Sonuçları</span></div>
+      <table class="calc-table">
+        <tr><td>Toplam Alan</td><td id="calc-area">—</td></tr>
+        <tr><td>Toplam Çevre</td><td id="calc-perimeter">—</td></tr>
+        <tr><td>Kesim Süresi</td><td id="calc-time">—</td></tr>
+        <tr><td>Malzeme Maliyeti</td><td id="calc-material-cost">—</td></tr>
+        <tr><td>İşçilik Maliyeti</td><td id="calc-labor-cost">—</td></tr>
+        <tr class="total-row"><td>Toplam Fiyat</td><td id="calc-total">—</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- TAB: AYARLAR                                          -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <section class="tab-panel" id="tab-settings">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Motor</span></div>
+      <div class="form-group">
+        <label>Python Yolu</label>
+        <input type="text" id="python-path" placeholder="Otomatik algıla" value="">
+      </div>
+      <div class="form-group">
+        <label>Temp Dizini</label>
+        <input type="text" id="temp-dir" placeholder="%TEMP%">
+      </div>
+      <div id="engine-status" class="status-badge status-checking">Motor kontrol ediliyor…</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">CorelDRAW</span></div>
+      <div class="form-group">
+        <label>GMS Kurulum Dizini</label>
+        <input type="text" id="gms-dir" placeholder="Otomatik algıla">
+      </div>
+      <button id="btn-install-macro" class="btn-secondary">GMS Macro'yu Kur</button>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- TAB: LOG                                              -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <section class="tab-panel" id="tab-log">
+    <div class="log-container">
+      <div class="log-header">
+        <span>Engine Çıktısı</span>
+        <button id="btn-clear-log" class="icon-btn">🗑</button>
+      </div>
+      <pre id="log-output" class="log-output"></pre>
+    </div>
+  </section>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="loading-overlay hidden">
+    <div class="loading-spinner"></div>
+    <p id="loading-text">Nesting hesaplanıyor…</p>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.spec
+*.egg
+
+# Virtual environments
+venv/
+env/
+.venv/
+.env/
+
+# Node / Electron
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm/
+
+# Electron build output
+out/
+dist-electron/
+release/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.suo
+*.user
+
+# Temp / runtime files
+*.log
+anticut_input.json
+anticut_output.json
+anticut_test*.json
+
+# Windows installer artifacts
+*.msi
+*.exe
+!src/engine/**/*.exe
+
+# CorelDRAW backup files
+*.~cdr
+*.bak

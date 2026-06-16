@@ -1,0 +1,75 @@
+{
+  "version": "1.0.0",
+  "mode": "nesting",
+  "document_unit": "mm",
+  "config": {
+    "sheet_width": 1220,
+    "sheet_height": 2440,
+    "spacing": 3,
+    "rotation_step": 45,
+    "use_true_shape": false,
+    "algorithm": "bottom_left"
+  },
+  "shapes": [
+    {
+      "id": 1,
+      "name": "Tarzim-Logo",
+      "type": "curve",
+      "x": 0, "y": 0,
+      "width": 400,
+      "height": 100,
+      "path": "0,0 400,0 400,100 0,100",
+      "quantity": 3
+    },
+    {
+      "id": 2,
+      "name": "Kutu-Harf-T",
+      "type": "curve",
+      "x": 0, "y": 0,
+      "width": 80,
+      "height": 120,
+      "path": "0,0 80,0 80,30 50,30 50,120 30,120 30,30 0,30",
+      "quantity": 5
+    },
+    {
+      "id": 3,
+      "name": "Kutu-Harf-A",
+      "type": "curve",
+      "x": 0, "y": 0,
+      "width": 80,
+      "height": 120,
+      "path": "40,0 80,120 65,120 50,75 30,75 15,120 0,120",
+      "quantity": 4
+    },
+    {
+      "id": 4,
+      "name": "Kutu-Harf-R",
+      "type": "curve",
+      "x": 0, "y": 0,
+      "width": 75,
+      "height": 120,
+      "path": "0,0 50,0 75,30 75,60 50,70 75,120 55,120 30,70 20,70 20,120 0,120",
+      "quantity": 3
+    },
+    {
+      "id": 5,
+      "name": "Dikdortgen-Panel",
+      "type": "rectangle",
+      "x": 0, "y": 0,
+      "width": 200,
+      "height": 300,
+      "path": "",
+      "quantity": 2
+    },
+    {
+      "id": 6,
+      "name": "Pleksi-Levha",
+      "type": "rectangle",
+      "x": 0, "y": 0,
+      "width": 500,
+      "height": 150,
+      "path": "",
+      "quantity": 1
+    }
+  ]
+}

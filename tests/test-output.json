@@ -1,0 +1,12 @@
+{
+  "version": "1.0.0",
+  "stats": {
+    "total_area_mm2": 369150.0,
+    "total_area_m2": 0.3691,
+    "total_perimeter_mm": 11324.74,
+    "total_perimeter_m": 11.3247,
+    "sheets_needed": 1,
+    "shape_count": 6
+  },
+  "placements": []
+}
