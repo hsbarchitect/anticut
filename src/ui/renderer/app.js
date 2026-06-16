@@ -49,14 +49,19 @@ const els = {
   resEfficiency:   document.getElementById("res-efficiency"),
   resPlaced:       document.getElementById("res-placed"),
   resSheets:       document.getElementById("res-sheets"),
+  resTime:         document.getElementById("res-time"),
+  resultTimeBadge: document.getElementById("result-time"),
   canvas:          document.getElementById("preview-canvas"),
+  canvasInfo:      document.getElementById("canvas-info"),
   loadingOverlay:  document.getElementById("loading-overlay"),
   loadingText:     document.getElementById("loading-text"),
+  loadingElapsed:  document.getElementById("loading-elapsed"),
   logOutput:       document.getElementById("log-output"),
   btnClearLog:     document.getElementById("btn-clear-log"),
   calcResultCard:  document.getElementById("calc-result-card"),
   engineStatus:    document.getElementById("engine-status"),
   presetSheets:    document.getElementById("preset-sheets"),
+  docUnitBadge:    document.getElementById("doc-unit-badge"),
   btnMinimize:     document.getElementById("btn-minimize"),
   btnClose:        document.getElementById("btn-close"),
 };
@@ -120,10 +125,8 @@ function setupButtons() {
   // Install macro
   document.getElementById("btn-install-macro")?.addEventListener("click", installMacro);
 
-  // Send result back to CorelDRAW
-  document.getElementById("btn-send-to-coreldraw")?.addEventListener("click", () => {
-    log("Sonuç CorelDRAW'a gönderildi. Macro'yu çalıştırın: AntiCut > Sonucu İçe Aktar");
-  });
+  // Apply to CorelDRAW
+  document.getElementById("btn-apply-coreldraw")?.addEventListener("click", applyToCorelDRAW);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -154,61 +157,27 @@ ipcRenderer.on("shapes-loaded", (event, data) => {
 
 function loadShapeData(data) {
   shapes = data.shapes || [];
-  const oldUnit = docUnit;
   docUnit = data.document_unit || "mm";
-  
-  // Update labels to show the correct document unit (e.g. mm, cm, in, px)
-  updateUnitLabels();
 
-  // Show unit warning when unit is not mm (e.g. inches)
-  const unitWarning = document.getElementById("unit-warning");
-  const unitWarningDoc = document.getElementById("unit-warning-doc");
-  if (unitWarning && unitWarningDoc) {
-    if (docUnit !== "mm") {
-      unitWarningDoc.textContent = docUnit;
-      unitWarning.classList.remove("hidden");
-    } else {
-      unitWarning.classList.add("hidden");
-    }
-  }
+  // Update unit badge
+  if (els.docUnitBadge) els.docUnitBadge.textContent = docUnit;
 
-  // When unit changes, reset sheet defaults to sensible values for that unit
-  if (oldUnit !== docUnit) {
-    const wInput = document.getElementById("sheet-width");
-    const hInput = document.getElementById("sheet-height");
-    const sInput = document.getElementById("spacing");
-    
-    if (docUnit === "in") {
-      // Standard 4'x8' sheet in inches
-      if (wInput) wInput.value = "48";
-      if (hInput) hInput.value = "96";
-      if (sInput) sInput.value = "0.1";
-    } else if (docUnit === "cm") {
-      if (wInput) wInput.value = "122";
-      if (hInput) hInput.value = "244";
-      if (sInput) sInput.value = "0.2";
-    } else {
-      // mm default
-      if (wInput) wInput.value = "1220";
-      if (hInput) hInput.value = "2440";
-      if (sInput) sInput.value = "2";
-    }
-  }
+  // Update dimension labels to reflect document unit
+  const wLabel = document.querySelector("label[for='sheet-width']");
+  const hLabel = document.querySelector("label[for='sheet-height']");
+  const sLabel = document.querySelector("label[for='spacing']");
+  const mLabel = document.querySelector("label[for='margin']");
+  if (wLabel) wLabel.textContent = `Genışlik (${docUnit})`;
+  if (hLabel) hLabel.textContent = `Yükseklik (${docUnit})`;
+  if (sLabel) sLabel.textContent = `Minimum Mesafe (${docUnit})`;
+  if (mLabel) mLabel.textContent = `Kenar Boşluğu (${docUnit})`;
 
   renderShapeList();
   updateShapeSummary();
   els.btnRunNesting.disabled = shapes.length === 0;
 }
 
-function updateUnitLabels() {
-  const widthLabel = document.querySelector("label[for='sheet-width']") || document.querySelectorAll(".form-group label")[0];
-  const heightLabel = document.querySelector("label[for='sheet-height']") || document.querySelectorAll(".form-group label")[1];
-  const spacingLabel = document.querySelectorAll(".form-group label")[2]; // spacing label is 3rd label in form-row
 
-  if (widthLabel) widthLabel.textContent = `Genişlik (${docUnit})`;
-  if (heightLabel) heightLabel.textContent = `Yükseklik (${docUnit})`;
-  if (spacingLabel) spacingLabel.textContent = `Aralarındaki Boşluk (${docUnit})`;
-}
 
 function renderShapeList() {
   if (!els.shapeList) return;
@@ -289,9 +258,11 @@ async function runNesting() {
 
 function getNestingConfig() {
   return {
-    sheet_width:      parseFloat(document.getElementById("sheet-width")?.value  || (docUnit === "in" ? 48 : 1220)),
-    sheet_height:     parseFloat(document.getElementById("sheet-height")?.value || (docUnit === "in" ? 96 : 2440)),
-    spacing:          parseFloat(document.getElementById("spacing")?.value       || (docUnit === "in" ? 0.1 : 2)),
+    sheet_width:      parseFloat(document.getElementById("sheet-width")?.value  || 1220),
+    sheet_height:     parseFloat(document.getElementById("sheet-height")?.value || 2440),
+    spacing:          parseFloat(document.getElementById("spacing")?.value       || 2),
+    margin:           parseFloat(document.getElementById("margin")?.value        || 0),
+    iterations:       parseInt(document.getElementById("iterations")?.value      || 1),
     rotation_step:    parseInt(document.getElementById("rotation-step")?.value   || 45),
     use_true_shape:   document.getElementById("use-true-shape")?.checked ?? true,
     allow_flip:       document.getElementById("allow-flip")?.checked    ?? false,
@@ -307,15 +278,22 @@ function displayNestingResult(result) {
   const stats = result.stats || {};
   els.resultCard?.classList.remove("hidden");
 
-  if (els.resEfficiency) els.resEfficiency.textContent = `${stats.efficiency_pct ?? "—"}%`;
-  if (els.resPlaced)     els.resPlaced.textContent     = `${result.placements?.length ?? 0}/${shapes.length}`;
+  const eff   = stats.efficiency_pct ?? 0;
+  const placed = result.placements?.length ?? 0;
+  const total  = stats.total ?? shapes.length;
+  const timeSec = stats.time_seconds ?? null;
+
+  if (els.resEfficiency) els.resEfficiency.textContent = `${eff}%`;
+  if (els.resPlaced)     els.resPlaced.textContent     = `${placed}/${total}`;
   if (els.resSheets)     els.resSheets.textContent     = stats.sheets_needed ?? 1;
+  if (els.resTime)       els.resTime.textContent       = timeSec != null ? `${timeSec}s` : "—";
+  if (els.resultTimeBadge) els.resultTimeBadge.textContent = timeSec != null ? `${timeSec}s` : "";
 
   drawPreview(result);
 }
 
 // ─────────────────────────────────────────────────────────────
-// CANVAS PREVIEW
+// CANVAS PREVIEW — Real polygon drawing
 // ─────────────────────────────────────────────────────────────
 function drawPreview(result) {
   const canvas = els.canvas;
@@ -323,55 +301,100 @@ function drawPreview(result) {
 
   const ctx = canvas.getContext("2d");
   const cfg = getNestingConfig();
-  const W = canvas.width;
-  const H = canvas.height;
+  const CW = canvas.width;   // canvas pixel width
+  const CH = canvas.height;  // canvas pixel height
+  const SW = cfg.sheet_width;
+  const SH = cfg.sheet_height;
 
-  const scaleX = W / cfg.sheet_width;
-  const scaleY = H / cfg.sheet_height;
-  const scale = Math.min(scaleX, scaleY) * 0.95;
+  // Scale to fit sheet in canvas with 16px padding
+  const pad = 16;
+  const scale = Math.min((CW - pad * 2) / SW, (CH - pad * 2) / SH);
+  const ox = Math.round((CW - SW * scale) / 2); // offset x
+  const oy = Math.round((CH - SH * scale) / 2); // offset y
 
-  ctx.clearRect(0, 0, W, H);
+  ctx.clearRect(0, 0, CW, CH);
 
-  // Sheet background
-  ctx.fillStyle = "#1a1e2a";
-  ctx.fillRect(0, 0, W, H);
+  // Dark background
+  ctx.fillStyle = "#0a0c11";
+  ctx.fillRect(0, 0, CW, CH);
 
-  // Sheet outline
-  ctx.strokeStyle = "#252a3a";
+  // Sheet area
+  ctx.fillStyle = "#141720";
+  ctx.fillRect(ox, oy, SW * scale, SH * scale);
+
+  // Sheet border
+  ctx.strokeStyle = "#30364a";
   ctx.lineWidth = 1;
-  ctx.strokeRect(0, 0, cfg.sheet_width * scale, cfg.sheet_height * scale);
+  ctx.strokeRect(ox, oy, SW * scale, SH * scale);
 
-  // Placed shapes
-  const colors = ["#00d4ff44", "#00e67644", "#ffb30044", "#ff4d4d44"];
+  // Margin lines (if set)
+  const margin = cfg.margin;
+  if (margin > 0) {
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = "#ffb30044";
+    ctx.strokeRect(
+      ox + margin * scale,
+      oy + margin * scale,
+      (SW - margin * 2) * scale,
+      (SH - margin * 2) * scale
+    );
+    ctx.setLineDash([]);
+  }
 
+  // Color palette per shape
+  const palette = [
+    { fill: "#00d4ff18", stroke: "#00d4ffcc" },
+    { fill: "#00e67618", stroke: "#00e676cc" },
+    { fill: "#ffb30018", stroke: "#ffb300cc" },
+    { fill: "#ff6b3518", stroke: "#ff6b35cc" },
+    { fill: "#a855f718", stroke: "#a855f7cc" },
+    { fill: "#f4338818", stroke: "#f43388cc" },
+  ];
+
+  // Draw each placed shape
   result.placements.forEach((p, i) => {
-    const shape = shapes.find(s => s.id === p.original_id) || shapes[i];
-    if (!shape) return;
+    const color = palette[i % palette.length];
 
-    const x = p.x * scale;
-    const y = p.y * scale;
-    const w = shape.width  * scale;
-    const h = shape.height * scale;
+    ctx.fillStyle   = color.fill;
+    ctx.strokeStyle = color.stroke;
+    ctx.lineWidth   = 1;
 
-    ctx.save();
-    ctx.translate(x + w / 2, y + h / 2);
-    ctx.rotate((p.rotation * Math.PI) / 180);
-
-    ctx.fillStyle = colors[i % colors.length];
-    ctx.strokeStyle = "#00d4ff88";
-    ctx.lineWidth = 0.8;
-
-    ctx.fillRect(-w / 2, -h / 2, w, h);
-    ctx.strokeRect(-w / 2, -h / 2, w, h);
-    ctx.restore();
+    // Use engine-provided polygon points if available
+    if (p.points && p.points.length >= 3) {
+      ctx.beginPath();
+      p.points.forEach(([px, py], idx) => {
+        const cx = ox + (p.x + px) * scale;
+        const cy = oy + (p.y + py) * scale;
+        if (idx === 0) ctx.moveTo(cx, cy);
+        else           ctx.lineTo(cx, cy);
+      });
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Fallback: draw bounding box
+      const shape = shapes.find(s => s.id === p.original_id) || shapes[i];
+      if (!shape) return;
+      const bx = ox + p.x * scale;
+      const by = oy + p.y * scale;
+      const bw = shape.width  * scale;
+      const bh = shape.height * scale;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeRect(bx, by, bw, bh);
+    }
   });
 
-  // Efficiency text
-  const eff = result.stats?.efficiency_pct;
-  if (eff != null) {
-    ctx.fillStyle = "#00d4ff";
-    ctx.font = "bold 11px Inter, sans-serif";
-    ctx.fillText(`${eff}% verim`, 6, H - 6);
+  // Canvas info bar
+  const stats = result.stats || {};
+  const eff   = stats.efficiency_pct ?? 0;
+  const secs  = stats.time_seconds   ?? 0;
+  const placed = result.placements?.length ?? 0;
+  const total  = stats.total ?? shapes.length;
+  if (els.canvasInfo) {
+    els.canvasInfo.innerHTML = `
+      <span>${SW}×${SH} ${docUnit}</span>
+      <span>Usage ${eff}% &nbsp;|&nbsp; ${placed}/${total} yerleşen &nbsp;|&nbsp; ${secs}s</span>
+    `;
   }
 }
 
@@ -459,15 +482,54 @@ function log(message) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// LOADING
+// APPLY TO CORELDRAW
 // ─────────────────────────────────────────────────────────────
+async function applyToCorelDRAW() {
+  if (!nestingResult) return;
+
+  const btn = document.getElementById("btn-apply-coreldraw");
+  if (btn) { btn.disabled = true; btn.textContent = "Uygulanıyor…"; }
+
+  try {
+    const res = await ipcRenderer.invoke("apply-to-coreldraw");
+    if (res?.success) {
+      log("✓ Nesting sonucu CorelDRAW'a uygulandı!");
+    } else if (res?.manual) {
+      log(`⚠ Otomatik uygulama başarısız.`);
+      log(res.message);
+      alert(res.message);
+    } else {
+      log("⚠ CorelDRAW'da yapıştırmak için: Tools > Macros > Run Macro > AntiCut_ImportResult");
+    }
+  } catch (e) {
+    log(`HATA: ${e.message}`);
+  }
+
+  if (btn) { btn.disabled = false; btn.textContent = "✓ CorelDRAW'a Uygula"; }
+}
+
+// ─────────────────────────────────────────────────────────────
+// LOADING  
+// ─────────────────────────────────────────────────────────────
+let _loadTimer = null;
+
 function showLoading(text = "Lütfen bekleyin…") {
   if (els.loadingOverlay) els.loadingOverlay.classList.remove("hidden");
   if (els.loadingText)    els.loadingText.textContent = text;
+
+  // Elapsed timer
+  const t0 = Date.now();
+  if (_loadTimer) clearInterval(_loadTimer);
+  _loadTimer = setInterval(() => {
+    const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+    if (els.loadingElapsed) els.loadingElapsed.textContent = `${elapsed}s`;
+  }, 100);
 }
 
 function hideLoading() {
   els.loadingOverlay?.classList.add("hidden");
+  if (_loadTimer) { clearInterval(_loadTimer); _loadTimer = null; }
+  if (els.loadingElapsed) els.loadingElapsed.textContent = "";
 }
 
 // ─────────────────────────────────────────────────────────────

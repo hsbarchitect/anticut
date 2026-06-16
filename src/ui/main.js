@@ -162,6 +162,50 @@ ipcMain.handle("get-result", () => {
 ipcMain.on("window-minimize", () => mainWindow?.minimize());
 ipcMain.on("window-close",    () => mainWindow?.close());
 
+// Apply nesting result to CorelDRAW via PowerShell COM automation
+ipcMain.handle("apply-to-coreldraw", async () => {
+  // PowerShell script: get running CorelDRAW instance and run the import macro
+  const psScript = `
+    try {
+      $app = [System.Runtime.InteropServices.Marshal]::GetActiveObject('CorelDRAW.Application')
+      if ($app -eq $null) { throw "CorelDRAW bulunamadi" }
+      $macro = $app.GlobalMacroStorage('AntiCut')
+      $macro.Macros('AntiCut_ImportResult').Run()
+      Write-Output "OK"
+    } catch {
+      Write-Error $_.Exception.Message
+      exit 1
+    }
+  `;
+
+  return new Promise((resolve) => {
+    const proc = spawn("powershell", ["-NoProfile", "-NonInteractive", "-Command", psScript]);
+    let out = "", err = "";
+    proc.stdout?.on("data", d => { out += d.toString(); });
+    proc.stderr?.on("data", d => { err += d.toString(); });
+    proc.on("close", (code) => {
+      if (code === 0 && out.includes("OK")) {
+        resolve({ success: true });
+      } else {
+        // Fallback: clear manual instruction
+        resolve({
+          success: false,
+          manual: true,
+          message: "CorelDRAW'da manuel olarak çalıştırın:\nTools → Macros → Run Macro → AntiCut_ImportResult",
+          error: err.trim(),
+        });
+      }
+    });
+    proc.on("error", () => {
+      resolve({
+        success: false,
+        manual: true,
+        message: "CorelDRAW'da manuel olarak çalıştırın:\nTools → Macros → Run Macro → AntiCut_ImportResult",
+      });
+    });
+  });
+});
+
 // ─────────────────────────────────────────────────────────────
 // SVG PARSER — convert SVG rects/paths to shape data
 // ─────────────────────────────────────────────────────────────

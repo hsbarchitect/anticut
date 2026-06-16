@@ -42,7 +42,10 @@
     <div class="card" id="shapes-card">
       <div class="card-header">
         <span class="card-title">Şekiller</span>
-        <button class="icon-btn" id="btn-load-file" title="Dosyadan Yükle">📂</button>
+        <div class="card-header-right">
+          <span id="doc-unit-badge" class="unit-badge">mm</span>
+          <button class="icon-btn" id="btn-load-file" title="Dosyadan Yükle">📂</button>
+        </div>
       </div>
       <div id="shape-list-empty" class="empty-state">
         <div class="empty-icon">⬡</div>
@@ -59,19 +62,19 @@
     <!-- Sheet Config -->
     <div class="card">
       <div class="card-header">
-        <span class="card-title">Malzeme Boyutu</span>
+        <span class="card-title">Levha Boyutu</span>
         <select id="preset-sheets" class="select-sm">
           <option value="">Seç…</option>
           <optgroup label="── mm ──">
             <option value="1220x2440">1220×2440 mm (Standart)</option>
             <option value="1000x2000">1000×2000 mm</option>
             <option value="1500x3000">1500×3000 mm</option>
+            <option value="2050x3050">2050×3050 mm</option>
             <option value="600x1200">600×1200 mm</option>
           </optgroup>
           <optgroup label="── inch ──">
             <option value="48x96">48×96 in (4'×8')</option>
             <option value="24x48">24×48 in (2'×4')</option>
-            <option value="60x120">60×120 in (5'×10')</option>
           </optgroup>
           <option value="custom">Özel…</option>
         </select>
@@ -79,16 +82,22 @@
       <div class="form-row">
         <div class="form-group">
           <label for="sheet-width">Genişlik (mm)</label>
-          <input type="number" id="sheet-width" value="1220" min="1" max="99999" step="any">
+          <input type="number" id="sheet-width" value="1220" min="1" max="99999" step="1">
         </div>
         <div class="form-group">
           <label for="sheet-height">Yükseklik (mm)</label>
-          <input type="number" id="sheet-height" value="2440" min="1" max="99999" step="any">
+          <input type="number" id="sheet-height" value="2440" min="1" max="99999" step="1">
         </div>
       </div>
-      <!-- Unit mismatch warning -->
-      <div id="unit-warning" class="unit-warning hidden">
-        ⚠️ Belge birimi <strong id="unit-warning-doc"></strong> — levha boyutları otomatik güncellendi.
+      <div class="form-row">
+        <div class="form-group">
+          <label for="margin">Kenar Boşluğu (mm)</label>
+          <input type="number" id="margin" value="0" min="0" max="200" step="1">
+        </div>
+        <div class="form-group">
+          <label for="spacing">Minimum Mesafe (mm)</label>
+          <input type="number" id="spacing" value="2" min="0" max="100" step="0.5">
+        </div>
       </div>
     </div>
 
@@ -99,11 +108,7 @@
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label>Aralarındaki Boşluk (mm)</label>
-          <input type="number" id="spacing" value="2" min="0" max="50" step="0.5">
-        </div>
-        <div class="form-group">
-          <label>Rotasyon Adımı (°)</label>
+          <label for="rotation-step">Rotasyon Adımı (°)</label>
           <select id="rotation-step">
             <option value="0">Yok (0°)</option>
             <option value="90">90°</option>
@@ -111,6 +116,10 @@
             <option value="15">15°</option>
             <option value="5">5° (yavaş)</option>
           </select>
+        </div>
+        <div class="form-group">
+          <label for="iterations">Arama Sayısı</label>
+          <input type="number" id="iterations" value="1" min="1" max="10" step="1">
         </div>
       </div>
       <div class="toggle-row">
@@ -136,12 +145,14 @@
       Nesting Başlat
     </button>
 
-    <!-- Result Preview -->
+    <!-- Result Card -->
     <div class="card hidden" id="result-card">
       <div class="card-header">
         <span class="card-title">Sonuç</span>
-        <button class="icon-btn" id="btn-send-to-coreldraw" title="CorelDRAW'a Gönder">↩</button>
+        <span id="result-time" class="result-time-badge">0s</span>
       </div>
+
+      <!-- Stats row: 4 boxes -->
       <div class="result-stats">
         <div class="stat">
           <div class="stat-value" id="res-efficiency">—</div>
@@ -155,8 +166,23 @@
           <div class="stat-value" id="res-sheets">—</div>
           <div class="stat-label">Tabaka</div>
         </div>
+        <div class="stat">
+          <div class="stat-value" id="res-time">—</div>
+          <div class="stat-label">Süre</div>
+        </div>
       </div>
-      <canvas id="preview-canvas" width="400" height="200"></canvas>
+
+      <!-- Preview canvas — large, portrait-friendly -->
+      <div class="canvas-wrapper">
+        <canvas id="preview-canvas" width="400" height="400"></canvas>
+        <div class="canvas-info" id="canvas-info"></div>
+      </div>
+
+      <!-- Apply button -->
+      <button id="btn-apply-coreldraw" class="btn-apply">
+        <span>✓</span>
+        CorelDRAW'a Uygula
+      </button>
     </div>
 
   </section>
@@ -166,7 +192,7 @@
   <!-- ═══════════════════════════════════════════════════════ -->
   <section class="tab-panel" id="tab-calculator">
     <div class="card">
-      <div class="card-header"><span class="card-title">Malzeme & Maliyet</span></div>
+      <div class="card-header"><span class="card-title">Malzeme &amp; Maliyet</span></div>
       <div class="form-row">
         <div class="form-group">
           <label>m² Fiyatı (₺)</label>
@@ -245,6 +271,7 @@
   <div id="loading-overlay" class="loading-overlay hidden">
     <div class="loading-spinner"></div>
     <p id="loading-text">Nesting hesaplanıyor…</p>
+    <span id="loading-elapsed" class="loading-elapsed"></span>
   </div>
 
   <script src="app.js"></script>

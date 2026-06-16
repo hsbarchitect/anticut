@@ -108,11 +108,13 @@ class NestingConfig:
     sheet_width: float = 1000.0    # Material sheet width (document units)
     sheet_height: float = 2000.0   # Material sheet height (document units)
     spacing: float = 2.0           # Minimum gap between parts (document units)
+    margin: float = 0.0            # Sheet edge margin (document units)
     rotation_step: int = 45        # Rotation sweep step in degrees (0=no rotation)
     use_true_shape: bool = True     # True Shape vs bounding box
     algorithm: str = "bottom_left" # "bottom_left" | "genetic"
     allow_flip: bool = False        # Allow horizontal mirroring
     timeout_seconds: float = 30.0  # Max seconds for nesting before giving up
+    iterations: int = 1            # Number of nesting attempts (best result kept)
 
 
 @dataclass
@@ -123,6 +125,7 @@ class PlacedShape:
     y: float
     rotation: float = 0.0
     flipped: bool = False
+    points: list = field(default_factory=list)  # Normalized polygon points for preview
 
 
 # ─────────────────────────────────────────────────────────────
@@ -146,11 +149,13 @@ class NestingEngine:
         self.placements: list[PlacedShape] = []
         self.occupied: Optional["MultiPolygon"] = None
         self._start_time: float = time.monotonic()
+        m = config.margin
+        # Sheet with margin applied
         self.sheet = Polygon([
-            (0, 0),
-            (config.sheet_width, 0),
-            (config.sheet_width, config.sheet_height),
-            (0, config.sheet_height),
+            (m, m),
+            (config.sheet_width - m, m),
+            (config.sheet_width - m, config.sheet_height - m),
+            (m, config.sheet_height - m),
         ]) if HAS_SHAPELY else None
 
     def run(self, shapes: list[ShapeData]) -> list[PlacedShape]:
@@ -188,14 +193,21 @@ class NestingEngine:
 
             best_placement = self._find_best_position(poly, placed_polys, shape)
             if best_placement:
+                # Build normalized polygon points for canvas preview
+                rot_poly = rotate(poly, best_placement.rotation, origin=(0, 0), use_radians=False)
+                rx_min, ry_min = rot_poly.bounds[0], rot_poly.bounds[1]
+                coords = list(rot_poly.exterior.coords)
+                best_placement.points = [
+                    [round(x - rx_min, 3), round(y - ry_min, 3)]
+                    for x, y in coords
+                ]
+
                 result.append(best_placement)
-                # Add buffered poly to occupied list
-                final_poly = rotate(poly, best_placement.rotation, origin=(0, 0), use_radians=False)
-                final_poly = translate(final_poly, best_placement.x, best_placement.y)
+                final_poly = translate(rot_poly, best_placement.x, best_placement.y)
                 placed_polys.append(final_poly.buffer(self.config.spacing))
-                print(f"  ✓ Placed shape {shape.id} at ({best_placement.x:.1f}, {best_placement.y:.1f}) rot={best_placement.rotation}°")
+                print(f"  + Shape {shape.id} -> ({best_placement.x:.1f}, {best_placement.y:.1f}) rot={best_placement.rotation}deg")
             else:
-                print(f"  ✗ Could not place shape {shape.id} — sheet may be full", file=sys.stderr)
+                print(f"  ! Could not place shape {shape.id} -- sheet full", file=sys.stderr)
 
         return result
 
@@ -376,10 +388,12 @@ def load_input(path: str) -> tuple[list[ShapeData], NestingConfig]:
         sheet_width=float(cfg_data.get("sheet_width", 1000)),
         sheet_height=float(cfg_data.get("sheet_height", 2000)),
         spacing=float(cfg_data.get("spacing", 2)),
+        margin=float(cfg_data.get("margin", 0)),
         rotation_step=int(cfg_data.get("rotation_step", 45)),
         use_true_shape=bool(cfg_data.get("use_true_shape", True)),
         algorithm=cfg_data.get("algorithm", "bottom_left"),
         timeout_seconds=float(cfg_data.get("timeout_seconds", 30)),
+        iterations=int(cfg_data.get("iterations", 1)),
     )
 
     return shapes, config
@@ -397,6 +411,7 @@ def save_output(path: str, placements: list[PlacedShape], stats: dict):
                 "y": p.y,
                 "rotation": p.rotation,
                 "flipped": p.flipped,
+                "points": p.points,   # Polygon coords for UI preview
             }
             for p in placements
         ],
@@ -434,28 +449,42 @@ def main():
     print()
 
     if args.mode == "nesting":
-        engine = NestingEngine(config)
-        placements = engine.run(shapes)
-        eff = engine.efficiency(shapes, placements)
+        import time as _time
+        t0 = _time.monotonic()
+
+        best_placements = []
+        best_eff = -1.0
+
+        for iteration in range(max(1, config.iterations)):
+            if config.iterations > 1:
+                print(f"  Iteration {iteration + 1}/{config.iterations}...")
+            engine = NestingEngine(config)
+            placements = engine.run(shapes)
+            eff = engine.efficiency(shapes, placements)
+            if eff > best_eff:
+                best_eff = eff
+                best_placements = placements
+
+        elapsed = round(_time.monotonic() - t0, 2)
         calc = calculate_material(shapes, config)
 
         stats = {
-            "placed": len(placements),
-            "total": len(shapes),
-            "efficiency_pct": round(eff, 2),
+            "placed": len(best_placements),
+            "total": sum(s.quantity for s in shapes),
+            "efficiency_pct": round(best_eff, 2),
+            "time_seconds": elapsed,
             **calc,
         }
 
         print()
         print("=" * 50)
-        print(f"✅ Nesting complete: {len(placements)}/{len(shapes)} placed")
-        print(f"📊 Material efficiency: {eff:.1f}%")
-        print(f"📐 Total area: {calc['total_area_m2']:.4f} m²")
-        print(f"📏 Total perimeter: {calc['total_perimeter_m']:.2f} m")
+        print(f"Nesting complete: {len(best_placements)}/{stats['total']} placed")
+        print(f"Efficiency: {best_eff:.1f}%  |  Time: {elapsed}s")
+        print(f"Area: {calc['total_area_m2']:.4f} m2  |  Perimeter: {calc['total_perimeter_m']:.2f} m")
         print("=" * 50)
 
-        save_output(str(output_path), placements, stats)
-        print(f"\n✅ Result saved to: {output_path}")
+        save_output(str(output_path), best_placements, stats)
+        print(f"Result saved: {output_path}")
 
     elif args.mode == "calculator":
         calc = calculate_material(shapes, config)

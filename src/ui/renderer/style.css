@@ -419,6 +419,32 @@ select {
 
 .btn-icon { font-size: 16px; }
 
+/* Apply (green) button */
+.btn-apply {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  background: linear-gradient(135deg, #00e676, #00b248);
+  color: #0d0f14;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 11px var(--space-lg);
+  font: 600 13px var(--font);
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 4px 16px #00e67633;
+  width: 100%;
+  letter-spacing: 0.3px;
+  margin-top: 2px;
+}
+.btn-apply:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 24px #00e67655;
+}
+.btn-apply:active { transform: translateY(0); }
+.btn-apply:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+
 /* ── Shape List ─────────────────────────────────────── */
 .empty-state {
   text-align: center;
@@ -493,11 +519,11 @@ select {
   color: var(--text-secondary);
 }
 
-/* ── Result Stats ───────────────────────────────────── */
+/* ── Result Stats ─────────────────────────────────── */
 .result-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-sm);
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
   margin-bottom: var(--space-sm);
 }
 
@@ -505,30 +531,52 @@ select {
   background: var(--bg-surface);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  padding: 10px var(--space-sm);
+  padding: 8px 4px;
   text-align: center;
 }
 
 .stat-value {
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--accent);
   line-height: 1.2;
 }
 
 .stat-label {
-  font-size: 10px;
+  font-size: 9px;
   color: var(--text-muted);
   margin-top: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
 }
 
-/* ── Preview Canvas ─────────────────────────────────── */
+/* ── Preview Canvas ───────────────────────────────── */
+.canvas-wrapper {
+  position: relative;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #0a0c11;
+}
+
 #preview-canvas {
   width: 100%;
   height: auto;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
+  display: block;
+}
+
+.canvas-info {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 5px 10px;
+  background: linear-gradient(transparent, #0a0c11cc);
+  font: 10px var(--font-mono);
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
 }
 
 /* ── Calculator Table ───────────────────────────────── */
@@ -592,7 +640,7 @@ select {
   scrollbar-color: var(--border) transparent;
 }
 
-/* ── Status Badge ───────────────────────────────────── */
+/* ── Status Badge ────────────────────────────────── */
 .status-badge {
   font-size: 11px;
   padding: 5px 10px;
@@ -603,6 +651,36 @@ select {
 .status-checking { background: #ffb30022; color: var(--warning); border: 1px solid var(--warning); }
 .status-ok       { background: #00e67622; color: var(--success); border: 1px solid var(--success); }
 .status-error    { background: #ff4d4d22; color: var(--danger);  border: 1px solid var(--danger); }
+
+/* Unit badge next to card title */
+.unit-badge {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--accent-dim);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.card-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Result time badge */
+.result-time-badge {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 1px 6px;
+}
 
 /* ── Loading Overlay ────────────────────────────────── */
 .loading-overlay {
@@ -621,6 +699,12 @@ select {
 .loading-overlay p {
   color: var(--text-secondary);
   font-size: 12px;
+}
+
+.loading-elapsed {
+  font: 11px var(--font-mono);
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
 }
 
 .loading-spinner {
